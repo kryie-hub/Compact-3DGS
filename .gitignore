@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.pyo
+output/
+logs/
+runs/
+.cache/
+*.zip
+*.tar
+*.tar.gz

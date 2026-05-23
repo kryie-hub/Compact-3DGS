@@ -1,0 +1,7 @@
+scene,method,iterations,psnr,ssim,lpips,size_mb,status
+lego,baseline,30000,32.342102,0.971007,0.028279,25.633752,complete
+lego,adaptive_mask,30000,32.312424,0.970913,0.029102,25.629009,complete
+lego,adaptive_preserve,30000,32.387962,0.971759,0.027715,25.639294,complete
+chair,baseline,30000,32.727875,0.969932,0.038856,25.317586,complete
+chair,adaptive_mask,30000,33.126862,0.972681,0.035198,25.327888,complete
+chair,adaptive_preserve,30000,32.856762,0.970486,0.037673,25.320765,complete

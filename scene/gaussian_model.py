@@ -176,6 +176,7 @@ class GaussianModel:
         self._opacity = nn.Parameter(opacities.requires_grad_(True))
         self._mask = nn.Parameter(torch.ones((fused_point_cloud.shape[0], 1), device="cuda").requires_grad_(True))
         self.max_radii2D = torch.zeros((self.get_xyz.shape[0]), device="cuda")
+        self._grad_norm_ema = torch.zeros(fused_point_cloud.shape[0], device="cuda")
 
     def training_setup(self, training_args):
         self.percent_dense = training_args.percent_dense
@@ -429,6 +430,8 @@ class GaussianModel:
 
         self.denom = self.denom[valid_points_mask]
         self.max_radii2D = self.max_radii2D[valid_points_mask]
+        if hasattr(self, "_grad_norm_ema") and self._grad_norm_ema.numel() == valid_points_mask.numel():
+            self._grad_norm_ema = self._grad_norm_ema[valid_points_mask]
 
     def cat_tensors_to_optimizer(self, tensors_dict):
         optimizable_tensors = {}
@@ -469,6 +472,7 @@ class GaussianModel:
         self.xyz_gradient_accum = torch.zeros((self.get_xyz.shape[0], 1), device="cuda")
         self.denom = torch.zeros((self.get_xyz.shape[0], 1), device="cuda")
         self.max_radii2D = torch.zeros((self.get_xyz.shape[0]), device="cuda")
+        self._grad_norm_ema = torch.zeros((self.get_xyz.shape[0]), device="cuda")
 
     def densify_and_split(self, grads, grad_threshold, scene_extent, N=2):
         n_init_points = self.get_xyz.shape[0]
@@ -523,10 +527,30 @@ class GaussianModel:
         self.prune_points(prune_mask)
         torch.cuda.empty_cache()
     
-    def mask_prune(self):
+    def mask_prune(self, preserve_grad=False, preserve_quantile=0.80):
         prune_mask = (torch.sigmoid(self._mask) <= 0.01).squeeze()
+        if preserve_grad and hasattr(self, "_grad_norm_ema") and self._grad_norm_ema.numel() == prune_mask.numel():
+            threshold = torch.quantile(self._grad_norm_ema.detach(), preserve_quantile)
+            high_gradient = self._grad_norm_ema >= threshold
+            prune_mask = torch.logical_and(prune_mask, ~high_gradient)
         self.prune_points(prune_mask)
         torch.cuda.empty_cache()
+
+    def update_grad_ema(self, ema_window=100):
+        if self._xyz.grad is None:
+            return
+        with torch.no_grad():
+            grad_norm = self._xyz.grad.norm(dim=-1)
+            alpha = 1.0 / ema_window
+            if self._grad_norm_ema.shape[0] != grad_norm.shape[0]:
+                self._grad_norm_ema = torch.zeros_like(grad_norm)
+            self._grad_norm_ema = (1 - alpha) * self._grad_norm_ema + alpha * grad_norm
+
+    def adaptive_mask_loss(self, base_lambda=0.0005):
+        with torch.no_grad():
+            max_norm = self._grad_norm_ema.max().clamp(min=1e-8)
+            weight = 1.0 - self._grad_norm_ema / max_norm
+        return base_lambda * (weight * torch.sigmoid(self._mask).squeeze()).mean()
 
     def post_quant(self, param, prune=False):
         max_val = torch.amax(param)

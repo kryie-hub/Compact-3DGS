@@ -95,6 +95,10 @@ class OptimizationParams(ParamGroup):
         self.net_lr = 0.01
         self.net_lr_step = [5_000, 15_000, 25_000]
         self.lambda_mask = 0.0005
+        self.adaptive_mask = False
+        self.ema_window = 100
+        self.gradient_preserve = False
+        self.preserve_grad_quantile = 0.80
         super().__init__(parser, "Optimization Parameters")
 
 def get_combined_args(parser : ArgumentParser):

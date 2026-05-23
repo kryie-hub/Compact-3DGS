@@ -89,8 +89,14 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
         # Loss
         gt_image = viewpoint_cam.original_image.cuda()
         Ll1 = l1_loss(image, gt_image)
-        loss = (1.0 - opt.lambda_dssim) * Ll1 + opt.lambda_dssim * (1.0 - ssim(image, gt_image)) + opt.lambda_mask*torch.mean((torch.sigmoid(gaussians._mask)))
+        if opt.adaptive_mask:
+            mask_loss = gaussians.adaptive_mask_loss(opt.lambda_mask)
+        else:
+            mask_loss = opt.lambda_mask * torch.mean(torch.sigmoid(gaussians._mask))
+        loss = (1.0 - opt.lambda_dssim) * Ll1 + opt.lambda_dssim * (1.0 - ssim(image, gt_image)) + mask_loss
         loss.backward()
+        if opt.adaptive_mask:
+            gaussians.update_grad_ema(opt.ema_window)
 
         iter_end.record()
 
@@ -129,7 +135,7 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
                     gaussians.reset_opacity()
             else:
                 if iteration % opt.mask_prune_iter == 0:
-                    gaussians.mask_prune()
+                    gaussians.mask_prune(opt.gradient_preserve, opt.preserve_grad_quantile)
 
             # Optimizer step
             if iteration < opt.iterations:

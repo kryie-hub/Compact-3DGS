@@ -1,0 +1,7 @@
+method,scene,train_time_min_approx,render_fps_approx,max_vram_gb,status
+baseline,lego,9.06,44.26,<=8,estimated_from_file_timestamps
+baseline,chair,8.42,51.63,<=8,estimated_from_file_timestamps
+adaptive_mask,lego,8.91,42.74,<=8,estimated_from_file_timestamps
+adaptive_mask,chair,7.97,50.52,<=8,estimated_from_file_timestamps
+adaptive_preserve,lego,9.25,50.52,<=8,estimated_from_file_timestamps
+adaptive_preserve,chair,7.82,60.04,<=8,estimated_from_file_timestamps
